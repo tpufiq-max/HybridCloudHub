@@ -21,10 +21,10 @@ export default function Sidebar({ open, onClose }) {
   const signOut = async () => {
     try {
       await logout();
+      navigate('/login', { replace: true });
     } catch (error) {
       notify(error instanceof Error ? error.message : 'Sign out failed.', 'error');
     }
-    navigate('/login', { replace: true });
   };
 
   return (

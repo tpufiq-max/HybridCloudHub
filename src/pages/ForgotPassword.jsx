@@ -2,9 +2,10 @@ import { ArrowLeft, MailCheck } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import AuthShell from '../components/AuthShell.jsx';
-import { authService } from '../services/platformService.js';
+import { useAuth } from '../context/AuthContext.jsx';
 
 export default function ForgotPassword() {
+  const { sendPasswordReset } = useAuth();
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -16,7 +17,7 @@ export default function ForgotPassword() {
     setMessage('');
     setLoading(true);
     try {
-      const response = await authService.forgotPassword(email);
+      const response = await sendPasswordReset(email);
       setMessage(response.message || 'If this address is registered, reset instructions will be sent.');
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Unable to request a password reset.');

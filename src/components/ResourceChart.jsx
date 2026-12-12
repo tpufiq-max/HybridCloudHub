@@ -21,7 +21,7 @@ export default function ResourceChart({ title, description, series, unit = '%', 
             <XAxis dataKey="time" tick={{ fill: '#8292a9', fontSize: 8 }} axisLine={false} tickLine={false} minTickGap={25} />
             <YAxis domain={domain || [0, 'auto']} tick={{ fill: '#8292a9', fontSize: 8 }} axisLine={false} tickLine={false} tickFormatter={(value) => `${value}${unit}`} />
             <Tooltip {...tooltipStyle} formatter={(value, name) => [`${Math.round(value * 10) / 10}${unit}`, name]} />
-            {keys.map((key, index) => <Line key={key} type="monotone" dataKey={key} name={key} stroke={colors[index % colors.length]} strokeWidth={2} dot={false} activeDot={{ r: 4 }} connectNulls />)}
+            {keys.map((key, index) => <Line key={key} type="monotone" dataKey={key} name={key} stroke={colors[index % colors.length]} strokeWidth={2} dot={false} activeDot={{ r: 4 }} connectNulls={false} />)}
           </LineChart>
         </ResponsiveContainer>
       ) : <div className="chart-placeholder">No telemetry is available for this metric.</div>}

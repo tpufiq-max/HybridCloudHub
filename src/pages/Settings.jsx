@@ -113,7 +113,7 @@ export default function Settings() {
             {passwordError && <p className="platform-field-error" role="alert">{passwordError}</p>}
             <button type="submit" className="platform-btn" disabled={loading}><LockKeyhole size={14} />Update password</button>
           </form>
-          <div className="platform-callout platform-callout-blue">Passwords are not stored in local browser settings. In preview mode, password changes are simulated.</div>
+          <div className="platform-callout platform-callout-blue">Password changes are handled by Supabase Auth and are not stored in local browser settings.</div>
         </article>
       </div>
     </section>

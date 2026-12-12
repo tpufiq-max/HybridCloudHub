@@ -23,25 +23,31 @@ const chartTooltip = {
 };
 
 function average(items, key) {
-  if (!items.length) return 0;
-  return Math.round(items.reduce((total, item) => total + (Number(item[key]) || 0), 0) / items.length);
+  const values = items.map((item) => item[key]).filter((value) => value != null && Number.isFinite(Number(value)));
+  if (!values.length) return null;
+  return Math.round(values.reduce((total, value) => total + Number(value), 0) / values.length);
+}
+
+function metricText(value, suffix = '%') {
+  return value == null ? 'Unavailable' : `${value}${suffix}`;
 }
 
 function makeSeries(values, scale = 'percent') {
   const intervalHours = values.length ? 24 / values.length : 0;
   return values.map((value, index) => ({
     time: index === values.length - 1 ? 'Now' : `${Math.round((values.length - index - 1) * intervalHours)}h ago`,
-    value: Math.round(value * 10) / 10,
+    value: value == null ? null : Math.round(value * 10) / 10,
     scale,
   }));
 }
 
 function MetricChart({ title, description, values, color, unit }) {
   const data = makeSeries(values);
+  const latestAvailable = values.length > 0 && values.at(-1) != null;
   return (
     <article className="platform-panel metric-chart-panel">
-      <div className="platform-panel-header"><div><h2>{title}</h2><p>{description}</p></div><span className="metric-live-mark"><i /> Live</span></div>
-      {data.length ? (
+      <div className="platform-panel-header"><div><h2>{title}</h2><p>{description}</p></div><span className={`metric-live-mark${latestAvailable ? '' : ' unavailable'}`}><i /> {latestAvailable ? 'Latest sample received' : 'Latest sample unavailable'}</span></div>
+      {data.some((item) => item.value != null) ? (
         <ResponsiveContainer width="100%" height={166}>
           <AreaChart data={data} margin={{ top: 8, right: 3, bottom: 0, left: -22 }}>
             <defs><linearGradient id={`fill-${title.replace(/\W/g, '').toLowerCase()}`} x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor={color} stopOpacity=".28" /><stop offset="100%" stopColor={color} stopOpacity=".01" /></linearGradient></defs>
@@ -64,8 +70,9 @@ export default function Dashboard() {
 
   const localCount = servers.filter((server) => server.serverType === 'Local').length;
   const cloudCount = servers.length - localCount;
-  const onlineCount = servers.filter((server) => ['Online', 'Healthy', 'Warning'].includes(server.status)).length;
-  const runningCount = deployments.filter((deployment) => ['Running', 'Deploying', 'Building'].includes(deployment.status)).length;
+  const onlineCount = servers.filter((server) => ['Online', 'Healthy'].includes(server.status)).length;
+  const runningCount = deployments.filter((deployment) => deployment.status === 'Running').length;
+  const inProgressCount = deployments.filter((deployment) => ['Deploying', 'Building'].includes(deployment.status)).length;
   const distribution = [{ name: 'Local servers', value: localCount }, { name: 'Cloud servers', value: cloudCount }];
   const cpu = average(servers, 'cpu');
   const memory = average(servers, 'memory');
@@ -84,8 +91,8 @@ export default function Dashboard() {
   const serverColumns = [
     { key: 'name', label: 'Server', render: (row) => <><Link className="platform-table-title platform-table-link" to={`/servers/${row.id}`}>{row.name}</Link><span className="platform-table-subtitle">{row.ip}</span></> },
     { key: 'serverType', label: 'Type' },
-    { key: 'cpu', label: 'CPU', render: (row) => `${Math.round(row.cpu)}%` },
-    { key: 'memory', label: 'RAM', render: (row) => `${Math.round(row.memory)}%` },
+    { key: 'cpu', label: 'CPU', render: (row) => metricText(row.cpu) },
+    { key: 'memory', label: 'RAM', render: (row) => metricText(row.memory) },
     { key: 'status', label: 'Status', render: (row) => <PlatformStatus status={row.status} /> },
   ];
 
@@ -100,37 +107,37 @@ export default function Dashboard() {
 
       <div className="platform-grid platform-stats-grid">
         <DashboardCard label="Total servers" value={servers.length} helper="Local + cloud infrastructure" icon={Server} />
-        <DashboardCard label="Active servers" value={onlineCount} helper={`${Math.max(0, servers.length - onlineCount)} need attention`} icon={Wifi} tone="green" />
-        <DashboardCard label="Running applications" value={runningCount} helper="Building, deploying or running" icon={Boxes} tone="purple" />
+        <DashboardCard label="Active servers" value={onlineCount} helper={`${Math.max(0, servers.length - onlineCount)} not reporting online`} icon={Wifi} tone="green" />
+        <DashboardCard label="Running applications" value={runningCount} helper={`${inProgressCount} building or deploying`} icon={Boxes} tone="purple" />
         <DashboardCard label="Total deployments" value={deployments.length} helper="Across all environments" icon={Rocket} tone="amber" />
       </div>
 
       <section className="platform-panel overview-resource-panel">
         <div className="platform-panel-header"><div><h2>Infrastructure overview</h2><p>Current resource utilization across connected servers</p></div><span className={`metric-live-mark${paused ? ' paused' : ''}`}><i /> {paused ? 'Updates paused' : `Updates every ${refreshIntervalMs / 1000} sec`}</span></div>
         <div className="platform-grid platform-resource-grid">
-          <div className="platform-resource-tile"><div className="platform-resource-top"><span><Cpu size={13} /> CPU usage</span><strong>{cpu}%</strong></div><ResourceProgressBar label="Average utilization" value={cpu} color={cpu > 80 ? 'amber' : 'blue'} /></div>
-          <div className="platform-resource-tile"><div className="platform-resource-top"><span><MemoryStick size={13} /> RAM usage</span><strong>{memory}%</strong></div><ResourceProgressBar label="Average utilization" value={memory} color="purple" /></div>
-          <div className="platform-resource-tile"><div className="platform-resource-top"><span><HardDrive size={13} /> Storage usage</span><strong>{storage}%</strong></div><ResourceProgressBar label="Average utilization" value={storage} color="green" /></div>
-          <div className="platform-resource-tile"><div className="platform-resource-top"><span><Network size={13} /> Network usage</span><strong>{network} Mbps</strong></div><ResourceProgressBar label="Estimated link utilization" value={Math.min(100, network / 2.5)} displayValue={`${network} Mbps`} color="amber" /></div>
+          <div className="platform-resource-tile"><div className="platform-resource-top"><span><Cpu size={13} /> CPU usage</span><strong>{metricText(cpu)}</strong></div><ResourceProgressBar label="Average utilization" value={cpu} displayValue={cpu == null ? 'Unavailable' : undefined} color={cpu > 80 ? 'amber' : 'blue'} /></div>
+          <div className="platform-resource-tile"><div className="platform-resource-top"><span><MemoryStick size={13} /> RAM usage</span><strong>{metricText(memory)}</strong></div><ResourceProgressBar label="Average utilization" value={memory} displayValue={memory == null ? 'Unavailable' : undefined} color="purple" /></div>
+          <div className="platform-resource-tile"><div className="platform-resource-top"><span><HardDrive size={13} /> Storage usage</span><strong>{metricText(storage)}</strong></div><ResourceProgressBar label="Average utilization" value={storage} displayValue={storage == null ? 'Unavailable' : undefined} color="green" /></div>
+          <div className="platform-resource-tile"><div className="platform-resource-top"><span><Network size={13} /> Network usage</span><strong>{metricText(network, ' Mbps')}</strong></div><ResourceProgressBar label="Estimated link utilization" value={network == null ? null : Math.min(100, network / 2.5)} displayValue={network == null ? 'Unavailable' : `${network} Mbps`} color="amber" /></div>
         </div>
       </section>
 
       <div className="platform-grid platform-dashboard-grid">
         <article className="platform-panel">
-          <div className="platform-panel-header"><div><h2>Resource monitoring</h2><p>Recent telemetry history · preview stream</p></div><Link className="platform-table-link" to="/monitoring">Full monitoring →</Link></div>
+          <div className="platform-panel-header"><div><h2>Resource monitoring</h2><p>Recent history supplied by the backend telemetry service</p></div><Link className="platform-table-link" to="/monitoring">Full monitoring →</Link></div>
           <div className="platform-chart-legend">
             <span><i className="platform-chart-dot" style={{ background: chartColors.cpu }} />CPU</span>
             <span><i className="platform-chart-dot" style={{ background: chartColors.memory }} />Memory</span>
             <span><i className="platform-chart-dot" style={{ background: chartColors.network }} />Network (normalized)</span>
           </div>
           <div className="overview-chart">
-            {metrics.cpu.length ? (
+            {metrics.cpu.some((value) => value != null) ? (
               <ResponsiveContainer width="100%" height={228}>
                 <AreaChart data={metrics.cpu.map((value, index) => ({
                   time: index === metrics.cpu.length - 1 ? 'Now' : `${Math.round((metrics.cpu.length - index - 1) * 24 / metrics.cpu.length)}h`,
                   cpu: value,
                   memory: metrics.memory[index],
-                  network: (metrics.network[index] || 0) / 2.5,
+                  network: metrics.network[index] == null ? null : metrics.network[index] / 2.5,
                 }))} margin={{ top: 12, right: 7, bottom: 0, left: -23 }}>
                   <CartesianGrid stroke="#29364a" strokeDasharray="4 5" vertical={false} />
                   <XAxis dataKey="time" tick={{ fill: '#8292a9', fontSize: 8 }} axisLine={false} tickLine={false} minTickGap={24} />
@@ -176,7 +183,6 @@ export default function Dashboard() {
           <DataTable columns={serverColumns} rows={servers.slice(0, 5)} emptyTitle="No servers connected" emptyDescription="Add a local or cloud server to start monitoring resources." />
         </article>
       </div>
-      <span className="sr-only">Resource chart updates in preview mode.</span>
     </section>
   );
 }

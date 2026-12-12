@@ -1,19 +1,20 @@
-import { FileText, RotateCw, Search } from 'lucide-react';
+import { FileText, RotateCw, Search, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { DataTable, DeploymentProgress, LoadingSpinner, Modal, PageHeader, PlatformStatus, SearchBar } from '../components/Ui.jsx';
+import { ConfirmationDialog, DataTable, DeploymentProgress, LoadingSpinner, Modal, PageHeader, SearchBar } from '../components/Ui.jsx';
 import { useLiveData } from '../context/LiveDataContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { formatDateTime } from '../utils/formatters.js';
 
 export default function DeploymentHistory() {
-  const { deployments, loading, getDeploymentLogs, redeploy } = useLiveData();
+  const { deployments, loading, getDeploymentLogs, redeploy, deleteDeployment } = useLiveData();
   const { notify } = useToast();
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('All statuses');
   const [sortBy, setSortBy] = useState('newest');
   const [logs, setLogs] = useState(null);
   const [busyId, setBusyId] = useState('');
+  const [deploymentToDelete, setDeploymentToDelete] = useState(null);
 
   const rows = useMemo(() => {
     const filtered = deployments.filter((item) => {
@@ -44,9 +45,23 @@ export default function DeploymentHistory() {
     setBusyId(deployment.id);
     try {
       await redeploy(deployment.id, deployment);
-      notify(`Redeployment started for ${deployment.application || deployment.name}.`);
+      notify(`Redeployment accepted for ${deployment.application || deployment.name}; status will update when FastAPI reports it.`);
     } catch (error) {
       notify(error instanceof Error ? error.message : 'Unable to redeploy this application.', 'error');
+    } finally {
+      setBusyId('');
+    }
+  };
+
+  const remove = async () => {
+    if (!deploymentToDelete) return;
+    setBusyId(deploymentToDelete.id);
+    try {
+      await deleteDeployment(deploymentToDelete.id);
+      notify(`${deploymentToDelete.application || deploymentToDelete.name} record deleted.`);
+      setDeploymentToDelete(null);
+    } catch (deleteError) {
+      notify(deleteError instanceof Error ? deleteError.message : 'Unable to delete deployment record.', 'error');
     } finally {
       setBusyId('');
     }
@@ -61,7 +76,7 @@ export default function DeploymentHistory() {
     { key: 'createdAt', label: 'Deployment date', render: (row) => row.createdAt ? formatDateTime(row.createdAt) : row.time || '—' },
     { key: 'status', label: 'Status', render: (row) => <DeploymentProgress status={row.status} /> },
     { key: 'duration', label: 'Duration', render: (row) => row.duration || '—' },
-    { key: 'actions', label: 'Actions', render: (row) => <div className="table-actions"><button type="button" className="platform-btn platform-btn-sm" onClick={() => showLogs(row)} disabled={busyId === row.id}><FileText size={13} />Logs</button><button type="button" className="platform-icon-button" aria-label={`Redeploy ${row.application || row.name}`} onClick={() => runAgain(row)} disabled={busyId === row.id}><RotateCw size={14} /></button></div> },
+    { key: 'actions', label: 'Actions', render: (row) => <div className="table-actions"><button type="button" className="platform-btn platform-btn-sm" onClick={() => showLogs(row)} disabled={busyId === row.id}><FileText size={13} />Logs</button><button type="button" className="platform-icon-button" aria-label={`Redeploy ${row.application || row.name}`} onClick={() => runAgain(row)} disabled={busyId === row.id}><RotateCw size={14} /></button><button type="button" className="platform-icon-button danger-icon" aria-label={`Delete ${row.application || row.name} record`} onClick={() => setDeploymentToDelete(row)} disabled={busyId === row.id}><Trash2 size={14} /></button></div> },
   ];
 
   return (
@@ -77,8 +92,9 @@ export default function DeploymentHistory() {
         <DataTable columns={columns} rows={rows} emptyTitle="No deployment history" emptyDescription="Your deployment records will appear here after you deploy an application." />
       </article>
       <Modal open={Boolean(logs)} title={`Logs · ${logs?.deployment.application || logs?.deployment.name || ''}`} description={logs?.deployment.id} onClose={() => setLogs(null)} wide>
-        <div className="deployment-log-viewer">{(logs?.lines || []).map((line, index) => <div className="deployment-log-line" key={`${line.time || index}-${index}`}><time>{line.time}</time><strong>{line.level || 'INFO'}</strong><span>{line.message}</span></div>)}</div>
+        <div className="deployment-log-viewer">{(logs?.lines || []).map((line, index) => <div className="deployment-log-line" key={`${line.time || index}-${index}`}><time>{line.time}</time><strong>{line.level || 'INFO'}</strong><span>{line.message}</span></div>)}{!logs?.lines?.length && <div className="chart-placeholder">No log output was returned.</div>}</div>
       </Modal>
+      <ConfirmationDialog open={Boolean(deploymentToDelete)} title="Delete deployment record?" description={`This removes ${deploymentToDelete?.application || deploymentToDelete?.name} from your Supabase history. It does not stop or remove the deployed application.`} confirmLabel={busyId ? 'Deleting…' : 'Delete record'} destructive confirmDisabled={Boolean(busyId)} onCancel={() => !busyId && setDeploymentToDelete(null)} onConfirm={remove} />
     </section>
   );
 }

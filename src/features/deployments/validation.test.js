@@ -20,17 +20,20 @@ test('Git URLs must not embed credentials', () => {
   assert.equal(isSafeGitUrl('https://token@example.com/acme/app.git'), false);
 });
 
-test('deployment validation requires an available server and valid port', () => {
+test('deployment validation requires a workspace server and valid port', () => {
   const form = {
     name: 'web',
     sourceType: 'image',
     dockerImage: 'example/web:latest',
-    serverId: 'offline',
+    serverId: 'missing',
     port: '70000',
     requirements: { cpuCores: 1, ramGB: 2, storageGB: 10 },
     environmentText: '',
   };
   const errors = validateDeploymentForm(form, null, [{ id: 'offline', status: 'Offline' }]);
-  assert.equal(errors.serverId, 'Select an online target server.');
+  assert.equal(errors.serverId, 'Select a server in your workspace.');
   assert.equal(errors.port, 'Enter a port between 1 and 65535.');
+
+  const offlineTargetErrors = validateDeploymentForm({ ...form, serverId: 'offline', port: '8080' }, null, [{ id: 'offline', status: 'Offline' }]);
+  assert.deepEqual(offlineTargetErrors, {});
 });

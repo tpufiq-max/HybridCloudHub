@@ -1,15 +1,20 @@
-import { Activity, ArrowLeft, Cpu, HardDrive, MemoryStick, Network, Server } from 'lucide-react';
-import { useMemo } from 'react';
+import { Activity, ArrowLeft, Cpu, HardDrive, MemoryStick, Network, Server, Wifi } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Link, useParams } from 'react-router-dom';
 import { LoadingSpinner, PageHeader, PlatformStatus, ResourceProgressBar } from '../components/Ui.jsx';
+import ServerConnectionTestDialog from '../components/ServerConnectionTestDialog.jsx';
 import { useLiveData } from '../context/LiveDataContext.jsx';
+import { useToast } from '../context/ToastContext.jsx';
 
 const tooltipStyle = { contentStyle: { background: '#172033', border: '1px solid #33425a', borderRadius: 8, color: '#e6edf7', fontSize: 10 } };
 
 export default function ServerDetails() {
   const { serverId } = useParams();
-  const { servers, deployments, serverMetrics, loading, dataMode } = useLiveData();
+  const { servers, connectionTests, deployments, serverMetrics, loading, testServerConnection } = useLiveData();
+  const { notify } = useToast();
+  const [testingServer, setTestingServer] = useState(false);
+  const [testDialogOpen, setTestDialogOpen] = useState(false);
   const server = servers.find((item) => item.id === serverId);
   const history = serverMetrics[serverId];
   const chartData = useMemo(() => {
@@ -30,24 +35,38 @@ export default function ServerDetails() {
   );
 
   const applications = deployments.filter((deployment) => deployment.serverId === server.id);
+  const status = connectionTests[server.id] ? 'Connected' : server.status;
+
+  const testConnection = async (details) => {
+    setTestingServer(true);
+    try {
+      const result = await testServerConnection(server.id, details);
+      notify(result?.message || `${server.name} connection verified by FastAPI.`);
+      setTestDialogOpen(false);
+    } finally {
+      setTestingServer(false);
+    }
+  };
 
   return (
     <section>
-      <PageHeader eyebrow="Infrastructure / Server details" title={server.name} description={`${server.serverType} · ${server.provider} · ${server.region}`} action={<Link className="platform-btn" to="/servers"><ArrowLeft size={14} />All servers</Link>} />
-      {dataMode === 'mock' && <div className="platform-callout">Preview telemetry for this host is simulated and must not be used for operational decisions.</div>}
+      <PageHeader eyebrow="Infrastructure / Server details" title={server.name} description={`${server.serverType} · ${server.provider} · ${server.region}`} action={<><button className="platform-btn" type="button" onClick={() => setTestDialogOpen(true)} disabled={testingServer}><Wifi size={14} />Test connection</button><Link className="platform-btn" to={`/servers/${server.id}/edit`}>Edit server</Link><Link className="platform-btn" to="/servers"><ArrowLeft size={14} />All servers</Link></>} />
       <div className="platform-panel server-detail-summary">
         <div className="server-detail-identity"><span className="server-card-icon"><Server size={20} /></span><div><h2>{server.name}</h2><p>{server.ip} · {server.os}</p></div></div>
-        <PlatformStatus status={server.status} />
+        <PlatformStatus status={status} />
       </div>
+      {status === 'Disconnected'
+        ? <div className="platform-callout platform-callout-blue server-status-explanation" role="status">Server information saved. Connection has not been verified.</div>
+        : connectionTests[server.id] && <div className="platform-callout platform-callout-green server-status-explanation" role="status">FastAPI verified this connection during the current session. The Supabase inventory status remains unchanged.</div>}
       <div className="platform-grid platform-stats-grid detail-stats-grid">
-        <div className="platform-panel detail-resource"><div className="detail-resource-title"><Cpu size={15} />CPU utilization</div><strong>{server.cpu}%</strong><ResourceProgressBar label={`${server.cpuCores} vCPU cores`} value={server.cpu} color="blue" /></div>
-        <div className="platform-panel detail-resource"><div className="detail-resource-title"><MemoryStick size={15} />RAM utilization</div><strong>{server.memory}%</strong><ResourceProgressBar label={`${server.ramGB} GB total`} value={server.memory} color="purple" /></div>
-        <div className="platform-panel detail-resource"><div className="detail-resource-title"><HardDrive size={15} />Storage utilization</div><strong>{server.disk}%</strong><ResourceProgressBar label={`${server.storageGB} GB total`} value={server.disk} color="green" /></div>
-        <div className="platform-panel detail-resource"><div className="detail-resource-title"><Network size={15} />Network</div><strong>{server.networkMbps} <small>Mbps</small></strong><span className="platform-stat-helper">Current throughput</span></div>
+        <div className="platform-panel detail-resource"><div className="detail-resource-title"><Cpu size={15} />CPU utilization</div><strong>{server.cpu == null ? 'Unavailable' : `${server.cpu}%`}</strong><ResourceProgressBar label={`${server.cpuCores} vCPU cores`} value={server.cpu} displayValue={server.cpu == null ? 'Unavailable' : undefined} color="blue" /></div>
+        <div className="platform-panel detail-resource"><div className="detail-resource-title"><MemoryStick size={15} />RAM utilization</div><strong>{server.memory == null ? 'Unavailable' : `${server.memory}%`}</strong><ResourceProgressBar label={`${server.ramGB} GB total`} value={server.memory} displayValue={server.memory == null ? 'Unavailable' : undefined} color="purple" /></div>
+        <div className="platform-panel detail-resource"><div className="detail-resource-title"><HardDrive size={15} />Storage utilization</div><strong>{server.disk == null ? 'Unavailable' : `${server.disk}%`}</strong><ResourceProgressBar label={`${server.storageGB} GB total`} value={server.disk} displayValue={server.disk == null ? 'Unavailable' : undefined} color="green" /></div>
+        <div className="platform-panel detail-resource"><div className="detail-resource-title"><Network size={15} />Network</div><strong>{server.networkMbps == null ? 'Unavailable' : <>{server.networkMbps} <small>Mbps</small></>}</strong><span className="platform-stat-helper">Requires backend telemetry</span></div>
       </div>
       <div className="platform-grid platform-server-detail-grid">
         <article className="platform-panel">
-          <div className="platform-panel-header"><div><h2>Resource history</h2><p>Recent CPU, memory, and storage measurements</p></div><span className="metric-live-mark"><i /> {dataMode === 'mock' ? 'Preview stream' : 'Backend telemetry'}</span></div>
+          <div className="platform-panel-header"><div><h2>Resource history</h2><p>Recent CPU, memory, and storage measurements</p></div><span className="metric-live-mark"><i /> Backend telemetry</span></div>
           {chartData.length ? (
             <ResponsiveContainer width="100%" height={280}>
               <AreaChart data={chartData} margin={{ top: 10, right: 12, bottom: 0, left: -20 }}>
@@ -80,6 +99,12 @@ export default function ServerDetails() {
           {applications.length ? <div className="platform-server-list">{applications.map((application) => <div className="platform-server-row" key={application.id}><span className="server-card-icon"><Activity size={14} /></span><div className="platform-server-name"><strong>{application.application || application.name}</strong><small>{application.version} · {application.environment}</small></div><PlatformStatus status={application.status} /></div>)}</div> : <div className="chart-placeholder">No deployments are assigned to this server.</div>}
         </article>
       </div>
+      <ServerConnectionTestDialog
+        server={server}
+        open={testDialogOpen}
+        onClose={() => setTestDialogOpen(false)}
+        onTest={testConnection}
+      />
     </section>
   );
 }

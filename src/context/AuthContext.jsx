@@ -1,39 +1,48 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { authService, dataMode } from '../services/platformService.js';
-import { clearSessionUser, readSessionUser, saveSessionUser } from '../features/auth/sessionStorage.js';
+import { getSupabaseClient } from '../lib/supabaseClient.js';
+import {
+  changePassword as changeSupabasePassword,
+  mapAuthUser,
+  requestPasswordReset,
+  signIn,
+  signOut,
+  signUp,
+  updatePassword,
+  updateProfile as updateSupabaseProfile,
+} from '../services/supabaseAuthService.js';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(readSessionUser);
-  const [loading, setLoading] = useState(false);
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [authError, setAuthError] = useState('');
 
   useEffect(() => {
-    const expireSession = () => {
-      clearSessionUser();
-      setUser(null);
-    };
-    window.addEventListener('platform:unauthorized', expireSession);
-    return () => window.removeEventListener('platform:unauthorized', expireSession);
-  }, []);
+    let subscription;
+    try {
+      const client = getSupabaseClient();
+      const result = client.auth.onAuthStateChange((_event, session) => {
+        setUser(mapAuthUser(session?.user));
+        setAuthError('');
+        setLoading(false);
+      });
+      subscription = result.data.subscription;
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : 'Supabase authentication is not configured.');
+      setLoading(false);
+    }
 
-  const completeAuth = (response) => {
-    const nextUser = response.user || response;
-    if (!nextUser?.email) throw new Error('The authentication response did not include a user email.');
-    const sessionUser = {
-      name: nextUser.name || nextUser.full_name || nextUser.email.split('@')[0],
-      email: nextUser.email,
-      demo: dataMode === 'mock',
-    };
-    saveSessionUser(sessionUser);
-    setUser(sessionUser);
-    return sessionUser;
-  };
+    return () => subscription?.unsubscribe();
+  }, []);
 
   const login = async (credentials) => {
     setLoading(true);
+    setAuthError('');
     try {
-      return completeAuth(await authService.login(credentials));
+      const nextUser = await signIn(credentials);
+      setUser(nextUser);
+      return nextUser;
     } finally {
       setLoading(false);
     }
@@ -41,8 +50,11 @@ export function AuthProvider({ children }) {
 
   const register = async (details) => {
     setLoading(true);
+    setAuthError('');
     try {
-      return completeAuth(await authService.register(details));
+      const result = await signUp(details);
+      if (!result.confirmationRequired) setUser(result.user);
+      return result;
     } finally {
       setLoading(false);
     }
@@ -51,10 +63,9 @@ export function AuthProvider({ children }) {
   const logout = async () => {
     setLoading(true);
     try {
-      await authService.logout();
-    } finally {
-      clearSessionUser();
+      await signOut();
       setUser(null);
+    } finally {
       setLoading(false);
     }
   };
@@ -62,9 +73,7 @@ export function AuthProvider({ children }) {
   const updateProfile = async (details) => {
     setLoading(true);
     try {
-      const response = await authService.updateProfile(details);
-      const nextUser = { ...user, ...(response.user || response), demo: dataMode === 'mock' };
-      saveSessionUser(nextUser);
+      const nextUser = await updateSupabaseProfile(details);
       setUser(nextUser);
       return nextUser;
     } finally {
@@ -75,13 +84,37 @@ export function AuthProvider({ children }) {
   const changePassword = async (passwords) => {
     setLoading(true);
     try {
-      return await authService.changePassword(passwords);
+      return await changeSupabasePassword(passwords, user);
     } finally {
       setLoading(false);
     }
   };
 
-  const value = useMemo(() => ({ user, loading, login, register, logout, updateProfile, changePassword }), [user, loading]);
+  const sendPasswordReset = async (email) => requestPasswordReset(email);
+  const resetPassword = async (password) => {
+    setLoading(true);
+    try {
+      const nextUser = await updatePassword(password);
+      setUser(nextUser);
+      return nextUser;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const value = useMemo(() => ({
+    user,
+    loading,
+    authError,
+    login,
+    register,
+    logout,
+    updateProfile,
+    changePassword,
+    sendPasswordReset,
+    resetPassword,
+  }), [user, loading, authError]);
+
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

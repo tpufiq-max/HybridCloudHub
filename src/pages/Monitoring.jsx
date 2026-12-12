@@ -7,7 +7,7 @@ import { aggregateMetric } from '../features/monitoring/aggregateMetric.js';
 import { formatPercent } from '../utils/formatters.js';
 
 export default function Monitoring() {
-  const { servers, deployments, serverMetrics, loading, dataMode, refreshIntervalMs, paused } = useLiveData();
+  const { servers, deployments, serverMetrics, loading } = useLiveData();
   const [serverFilter, setServerFilter] = useState('all');
   const [range, setRange] = useState('24');
   const selectedServers = serverFilter === 'all' ? servers : servers.filter((server) => server.id === serverFilter);
@@ -27,7 +27,7 @@ export default function Monitoring() {
 
   if (loading) return <LoadingSpinner label="Loading monitoring data…" />;
 
-  const current = (values) => values.length ? Math.round(values.at(-1)) : '—';
+  const current = (values) => values.length && values.at(-1) != null ? Math.round(values.at(-1)) : '—';
   const currentServer = selectedServers.length === 1 ? selectedServers[0] : null;
   const apps = deployments.filter((deployment) => (!currentServer || deployment.serverId === currentServer.id));
   const uptime = currentServer ? serverMetrics[currentServer.id]?.uptime || currentServer.uptime : '—';
@@ -38,7 +38,6 @@ export default function Monitoring() {
         <select className="platform-select" aria-label="Filter monitoring by server" value={serverFilter} onChange={(event) => setServerFilter(event.target.value)}><option value="all">All servers</option>{servers.map((server) => <option value={server.id} key={server.id}>{server.name}</option>)}</select>
         <select className="platform-select" aria-label="Select monitoring time range" value={range} onChange={(event) => setRange(event.target.value)}><option value="1">Latest sample</option><option value="6">Last 6 samples</option><option value="24">Last 24 samples</option></select>
       </div>} />
-      {dataMode === 'mock' && <div className="platform-callout">Preview telemetry is simulated{paused ? ' and currently paused' : ` and refreshes about every ${refreshIntervalMs / 1000} seconds`}. It does not represent actual server measurements.</div>}
       {!hasSelection ? <div className="platform-panel platform-empty"><span className="platform-empty-icon"><Activity size={20} /></span><h3>No monitoring sources</h3><p>Connect a server to start collecting resource metrics.</p></div> : (
         <>
           <div className="platform-grid platform-stats-grid monitoring-summary-grid">
@@ -57,7 +56,7 @@ export default function Monitoring() {
             <article className="platform-panel">
               <div className="platform-panel-header"><div><h2>Server uptime</h2><p>{currentServer ? currentServer.name : 'Select one server to view its uptime'}</p></div><Activity size={16} color="#7ae0a6" /></div>
               <strong className="uptime-value">{uptime}</strong>
-              {currentServer && <div className="uptime-resource-bars"><ResourceProgressBar label="CPU" value={currentServer.cpu} color="blue" /><ResourceProgressBar label="Memory" value={currentServer.memory} color="purple" /><ResourceProgressBar label="Storage" value={currentServer.disk} color="green" /></div>}
+              {currentServer && <div className="uptime-resource-bars"><ResourceProgressBar label="CPU" value={currentServer.cpu} displayValue={currentServer.cpu == null ? 'Unavailable' : undefined} color="blue" /><ResourceProgressBar label="Memory" value={currentServer.memory} displayValue={currentServer.memory == null ? 'Unavailable' : undefined} color="purple" /><ResourceProgressBar label="Storage" value={currentServer.disk} displayValue={currentServer.disk == null ? 'Unavailable' : undefined} color="green" /></div>}
             </article>
             <article className="platform-panel">
               <div className="platform-panel-header"><div><h2>Application status</h2><p>Deployments across selected servers</p></div></div>

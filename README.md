@@ -1,6 +1,6 @@
 # Hybrid Cloud Deployment Platform — frontend
 
-React/Vite frontend for managing local and cloud servers, deployments, recommendations, and telemetry.
+React/Vite frontend for managing user-owned server inventory and deployment records in Supabase, with FastAPI retained for infrastructure operations that require a backend.
 
 ## Run locally
 
@@ -10,42 +10,46 @@ npm install
 npm run dev
 ```
 
-Copy `.env.example` to `.env` to configure the API. The default `VITE_DATA_MODE=mock` uses isolated, explicitly labeled preview data. Preview sign-in accepts any valid email and non-empty password; it is not production authentication.
+Set these variables in the ignored `frontend/.env.local` file:
 
-To use the FastAPI service, set `VITE_DATA_MODE=api` and `VITE_API_BASE_URL` to the backend origin (the local `.env` is configured for `http://localhost:8000`). Restart Vite after changing environment variables. The frontend sends requests with cookies enabled and expects the backend to use secure, `HttpOnly` session cookies. It does not persist bearer tokens or SSH private keys.
+```dotenv
+VITE_SUPABASE_URL=https://<project-ref>.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=<publishable-key>
+VITE_API_BASE_URL=http://localhost:8000
+```
 
-For Supabase, keep the database connection in FastAPI: configure the backend's PostgreSQL connection using its server-side environment configuration, then expose the API routes below. Do not put a Supabase database password, service-role key, or direct database URL in a `VITE_*` variable; Vite exposes those values to browser code. The frontend API mode expects the routes and response shapes below. The FastAPI service must be running and reachable at `VITE_API_BASE_URL`.
+Restart Vite after changing environment variables. Only a Supabase publishable key may be used in the browser; never put a `sb_secret_` or service-role key in a `VITE_*` variable. The client calls `auth.getUser()` and explicitly filters rows by the authenticated `user_id`. Supabase RLS remains authoritative for every database operation.
 
-## API contract expected by the frontend
+The `servers` table is expected to contain `id`, `user_id`, `name`, `server_type`, `ip_address`, `operating_system`, `cpu_cores`, `ram_gb`, `storage_gb`, `status`, and `created_at`. The `deployments` table is expected to contain `id`, `user_id`, `server_id`, `app_name`, `docker_image`, `status`, and `created_at`. Inserts always set `user_id` from the verified Supabase session. Ensure the `authenticated` role has the required table privileges and that RLS policies restrict rows with `auth.uid() = user_id`.
 
-The backend is not part of this workspace yet. These are the current frontend expectations and must be aligned with the actual FastAPI implementation:
+Configure Supabase Auth's site URL and redirect allowlist to include the local Vite origin and its `/reset-password` path. Supabase persists authentication sessions; the frontend does not keep a separate demo session.
 
-| Method | Path | Expected response |
+## Data sources and operations
+
+### Supabase-connected
+
+- Login, registration, logout, session restoration, profile metadata, password changes, and password recovery use Supabase Auth.
+- Servers page and server details read only the signed-in user's `servers` rows. Add, edit, and delete operate on that user's records.
+- Deployments and deployment history read the signed-in user's `deployments` rows. Creating a row records a pending deployment; deleting removes only its history record.
+- Dashboard server and deployment totals are derived from those Supabase records.
+
+### FastAPI-required
+
+FastAPI receives the Supabase access token as a Bearer token and must validate it before allowing an operation. It remains responsible for server connection tests, live monitoring, recommendation scoring, Docker build/deploy/stop/redeploy operations, and deployment logs. A deployment is initially stored as `pending`; the frontend only displays a backend-reported status, or `failed` if the launch request fails. It never simulates a successful deployment or live metrics.
+
+Expected operations routes:
+
+| Method | Path | Purpose |
 | --- | --- | --- |
-| POST | `/api/auth/login` | `{ "user": { "name": "...", "email": "..." } }`; establish an `HttpOnly` session cookie |
-| POST | `/api/auth/register` | Same user shape and session behavior |
-| POST | `/api/auth/logout` | 2xx and clear the session cookie |
-| POST | `/api/auth/forgot-password` | `{ "message": "..." }` |
-| PATCH | `/api/auth/profile` | `{ "user": { "name": "...", "email": "..." } }` |
-| POST | `/api/auth/password` | 2xx after password change |
-| GET | `/api/servers` | Array of server objects |
-| POST | `/api/servers` | Created server object |
-| GET | `/api/servers/{id}` | Server object |
-| DELETE | `/api/servers/{id}` | 2xx |
-| POST | `/api/servers/test-connection` | `{ "success": true, "message": "..." }` |
-| GET | `/api/monitoring/{server_id}` | Numeric `cpu`, `memory`, `storage`, and `network` values or histories; optional `upload`, `download`, `uptime`, `running_applications`, and `status` |
-| GET | `/api/deployments` | Array of deployment objects |
-| POST | `/api/deployments` | Created deployment object; JSON for Git/image sources or multipart form data for an uploaded archive |
-| PATCH | `/api/deployments/{id}` | Updated deployment object |
-| POST | `/api/deployments/{id}/redeploy` | New deployment object |
-| GET | `/api/deployments/{id}/logs` | Array of `{ "time", "level", "message" }` log entries or `{ "logs": [...] }` |
-| POST | `/api/recommendations` | Array of scored server recommendations |
+| POST | `/api/servers/test-connection` | Test infrastructure access |
+| GET | `/api/monitoring/{server_id}` | Read CPU, memory, storage, network and optional uptime histories |
+| POST | `/api/deployments` | Start a Docker deployment |
+| PATCH | `/api/deployments/{id}` | Stop or update an operational deployment |
+| POST | `/api/deployments/{id}/redeploy` | Start a new operational deployment |
+| GET | `/api/deployments/{id}/logs` | Read sanitized deployment logs |
+| POST | `/api/recommendations` | Return backend-scored server recommendations |
 
-Server objects use `id`, `name`, `serverType` (`Local` or `Cloud`), `provider`, `region`, `status`, `ip`, `os`, `cpuCores`, `ramGB`, `storageGB`, `cpu`, `memory`, `disk`, and `networkMbps`. Deployment objects use `id`, `application`, `serverId`, `serverName`, `environment`, `status`, `createdAt`, and `duration`.
-
-The test-connection request contains only server metadata and an SSH key reference. The backend must resolve credentials from its secret store; never accept a password or private key in the browser. The deployment UI sends environment variables only to the API-mode create endpoint. Backend logs should redact secrets; the frontend additionally redacts common secret assignments and private-key blocks before showing logs.
-
-The API must allow credentialed CORS requests from the frontend origin and set session cookies with appropriate `Secure`, `HttpOnly`, and `SameSite` attributes. A FastAPI server, PostgreSQL database, Docker runtime, cloud accounts, and actual telemetry integrations still need to be provisioned and configured separately.
+The backend should honor the `deploymentId` supplied with deployment requests so operational logs/status can be correlated with the Supabase row. CORS must allow the frontend origin and the `Authorization` header. Live telemetry and Docker actions are unavailable when this service is not running.
 
 ## Validation
 

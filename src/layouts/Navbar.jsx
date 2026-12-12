@@ -23,7 +23,7 @@ export default function Navbar({ onMenuClick }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
-  const { servers, deployments, lastUpdated, loading, error, dataMode, refreshIntervalMs, paused, setPaused } = useLiveData();
+  const { servers, deployments, lastUpdated, loading, error, paused, setPaused } = useLiveData();
   const { notify } = useToast();
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebouncedValue(query);
@@ -36,16 +36,16 @@ export default function Navbar({ onMenuClick }) {
     ...deployments.filter((deployment) => `${deployment.application || deployment.name} ${deployment.id}`.toLowerCase().includes(normalizedQuery))
       .map((deployment) => ({ id: deployment.id, title: deployment.application || deployment.name, subtitle: `Deployment · ${deployment.id}`, to: '/deployment-history' })),
   ].slice(0, 5) : [];
-  const connectionClass = error ? 'offline' : paused ? 'paused' : dataMode === 'mock' ? 'preview' : '';
-  const connectionText = error ? 'Connection issue' : paused ? 'Updates paused' : dataMode === 'mock' ? `Preview stream · ${refreshIntervalMs / 1000}s` : loading ? 'Connecting…' : 'API connected';
+  const connectionClass = error ? 'offline' : paused ? 'paused' : '';
+  const connectionText = error ? 'Supabase data issue' : paused ? 'Updates paused' : loading ? 'Loading workspace…' : 'Supabase records';
 
   const signOut = async () => {
     try {
       await logout();
+      navigate('/login', { replace: true });
     } catch (logoutError) {
       notify(logoutError instanceof Error ? logoutError.message : 'Sign out failed.', 'error');
     }
-    navigate('/login', { replace: true });
   };
 
   return (

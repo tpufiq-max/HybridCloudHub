@@ -32,8 +32,8 @@ export default function NewDeployment() {
 
   useEffect(() => {
     if (!form.serverId && servers.length) {
-      const requestedServer = servers.find((server) => server.id === searchParams.get('serverId') && server.status === 'Online');
-      const availableServer = servers.find((server) => server.status === 'Online');
+      const requestedServer = servers.find((server) => server.id === searchParams.get('serverId'));
+      const availableServer = servers[0];
       setForm((current) => ({ ...current, serverId: requestedServer?.id || availableServer?.id || '' }));
     }
   }, [servers, form.serverId, searchParams]);
@@ -67,7 +67,7 @@ export default function NewDeployment() {
         requirements: Object.fromEntries(Object.entries(form.requirements).map(([key, value]) => [key, Number(value)])),
         environmentVariables: parseEnvironmentVariables(form.environmentText),
       });
-      notify('Deployment queued. Build and deployment status will update in the release view.');
+      notify('FastAPI accepted the deployment request. Status will update when the backend reports it.');
       setForm(initialForm);
       setArchive(null);
       navigate('/deployments');
@@ -100,7 +100,7 @@ export default function NewDeployment() {
 
         <div className="platform-form-section-heading"><span className="form-section-icon"><Server size={16} /></span><div><h2>Deployment target</h2><p>Select the server and runtime configuration.</p></div></div>
         <div className="platform-form-grid">
-          <label className="platform-field"><span>Target server *</span><select className="platform-select" value={form.serverId} onChange={(event) => setForm((current) => ({ ...current, serverId: event.target.value }))} required disabled={!servers.some((server) => server.status === 'Online')}><option value="">Select a server</option>{servers.map((server) => <option value={server.id} key={server.id} disabled={server.status !== 'Online'}>{server.name} · {server.serverType} · {server.status}</option>)}</select>{errors.serverId && <small className="platform-field-error">{errors.serverId}</small>}</label>
+          <label className="platform-field"><span>Target server *</span><select className="platform-select" value={form.serverId} onChange={(event) => setForm((current) => ({ ...current, serverId: event.target.value }))} required disabled={!servers.length}><option value="">Select a server</option>{servers.map((server) => <option value={server.id} key={server.id}>{server.name} · {server.serverType} · {server.status}</option>)}</select>{errors.serverId && <small className="platform-field-error">{errors.serverId}</small>}</label>
           <label className="platform-field"><span>Environment</span><select className="platform-select" value={form.environment} onChange={(event) => setForm((current) => ({ ...current, environment: event.target.value }))}><option>Development</option><option>Staging</option><option>Production</option></select></label>
           <label className="platform-field"><span>Application port *</span><input className="platform-input" type="number" min="1" max="65535" value={form.port} onChange={(event) => setForm((current) => ({ ...current, port: event.target.value }))} required />{errors.port && <small className="platform-field-error">{errors.port}</small>}</label>
           <div className="platform-field"><span>Minimum resource requirements</span><div className="resource-requirements">
@@ -111,8 +111,8 @@ export default function NewDeployment() {
           {errors.requirements && <small className="platform-field-error">{errors.requirements}</small>}
         </div>
         <label className="platform-field"><span>Environment variables</span><textarea className="platform-textarea env-textarea" value={form.environmentText} onChange={(event) => setForm((current) => ({ ...current, environmentText: event.target.value }))} placeholder={'APP_ENV=staging\nLOG_LEVEL=info'} autoComplete="off" spellCheck="false" /><small>Enter KEY=value pairs, one per line. Values are sent only when using API mode and are not saved to preview records or deployment logs.</small>{errors.environmentText && <small className="platform-field-error">{errors.environmentText}</small>}</label>
-        <div className="platform-callout platform-callout-blue"><Info size={15} /><span>Preview mode simulates build and rollout status. Real deployments require the FastAPI backend and configured server connections.</span></div>
-        <div className="platform-form-actions"><Link className="platform-btn" to="/deployments">Cancel</Link><button className="platform-btn platform-btn-primary" type="submit" disabled={saving || !servers.some((server) => server.status === 'Online')}>{saving ? 'Submitting…' : 'Deploy application'}<Rocket size={14} /></button></div>
+        <div className="platform-callout platform-callout-blue"><Info size={15} /><span>Deployment records are stored in Supabase. Starting Docker builds and changing deployment status requires the authenticated FastAPI backend; unavailable requests are recorded as failed, never marked successful by the frontend.</span></div>
+        <div className="platform-form-actions"><Link className="platform-btn" to="/deployments">Cancel</Link><button className="platform-btn platform-btn-primary" type="submit" disabled={saving || !servers.length}>{saving ? 'Submitting…' : 'Deploy application'}<Rocket size={14} /></button></div>
       </form>
     </section>
   );

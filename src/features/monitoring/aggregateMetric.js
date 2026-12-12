@@ -7,5 +7,5 @@ export function aggregateMetric(serverMetrics, servers, key, sum = false) {
     return sum
       ? values.reduce((total, value) => total + value, 0)
       : values.reduce((total, value) => total + value, 0) / values.length;
-  }).filter((value) => value !== null);
+  });
 }

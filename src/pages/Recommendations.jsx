@@ -4,8 +4,7 @@ import { Link } from 'react-router-dom';
 import { DataTable, ErrorState, LoadingSpinner, PageHeader, PlatformStatus } from '../components/Ui.jsx';
 import { useLiveData } from '../context/LiveDataContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
-import { dataMode, platformService } from '../services/platformService.js';
-import { buildPreviewReasons } from '../features/recommendations/buildReasons.js';
+import { platformService } from '../services/platformService.js';
 
 const initialRequirements = { cpuCores: 2, ramGB: 4, storageGB: 20 };
 
@@ -19,7 +18,7 @@ export default function Recommendations() {
   const best = results.find((result) => result.recommended);
   const serverInventoryKey = servers.map((server) => server.id).join(',');
   const reasons = best
-    ? (Array.isArray(best.reasons) ? best.reasons : buildPreviewReasons(best, requirements))
+    ? (Array.isArray(best.reasons) ? best.reasons : [])
       .map((reason) => typeof reason === 'string' ? reason : reason.description || reason.message)
       .filter(Boolean)
     : [];
@@ -27,8 +26,9 @@ export default function Recommendations() {
   const analyze = async () => {
     setLoading(true);
     setError('');
+    setResults([]);
     try {
-      const response = await platformService.getRecommendations(requirements, servers);
+      const response = await platformService.getRecommendations(requirements);
       const list = Array.isArray(response) ? response : response.recommendations;
       if (!Array.isArray(list)) throw new Error('The recommendations API returned an invalid response.');
       setResults(list);
@@ -57,8 +57,7 @@ export default function Recommendations() {
 
   return (
     <section>
-      <PageHeader eyebrow="Intelligent placement" title="Server recommendations" description="Compare available capacity before placing your next application." action={<span className={`recommendation-engine-label ${dataMode === 'mock' ? 'preview' : ''}`}><Sparkles size={14} />{dataMode === 'mock' ? 'Preview ranking' : 'Backend recommendations'}</span>} />
-      {dataMode === 'mock' && <div className="platform-callout platform-callout-blue">Scores below are calculated from preview server data. In API mode, recommendation decisions and scores come from the backend.</div>}
+      <PageHeader eyebrow="Intelligent placement" title="Server recommendations" description="Compare available capacity before placing your next application." action={<span className="recommendation-engine-label"><Sparkles size={14} />Backend recommendations</span>} />
       <article className="platform-panel requirements-panel">
         <div className="platform-panel-header"><div><h2>Application requirements</h2><p>Set the minimum capacity needed for this workload.</p></div><Server size={17} color="#8dbaff" /></div>
         <div className="requirements-fields">
@@ -72,7 +71,7 @@ export default function Recommendations() {
       {best && (
         <article className="platform-panel recommended-target">
           <div className="recommended-target-icon"><CheckCircle2 size={20} /></div>
-          <div className="recommended-target-copy"><span>BEST FIT · {dataMode === 'mock' ? 'PREVIEW' : 'BACKEND'}</span><h2>{best.serverName}</h2><p>Available capacity fits your requirements with a {best.score}% placement score and {best.workload}% current workload.</p></div>
+          <div className="recommended-target-copy"><span>BEST FIT · BACKEND</span><h2>{best.serverName}</h2><p>Available capacity fits your requirements with a {best.score}% placement score and {best.workload}% current workload.</p></div>
           <div className="recommended-capacity"><span>{best.availableCpu} vCPU available</span><span>{best.availableRam} GB RAM available</span><span>{best.availableStorage} GB storage available</span></div>
           <ul className="recommendation-reasons">{reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>
           <Link className="platform-btn platform-btn-primary" to={`/deployments/new?serverId=${encodeURIComponent(best.serverId)}`}><Rocket size={14} />Use this server</Link>

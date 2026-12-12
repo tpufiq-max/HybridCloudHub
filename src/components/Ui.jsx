@@ -15,10 +15,10 @@ export function PageHeader({ eyebrow, title, description, action }) {
 }
 
 export function PlatformStatus({ status }) {
-  const tone = ['Healthy', 'Online', 'Succeeded', 'Running', 'Active'].includes(status) ? 'success'
+  const tone = ['Healthy', 'Online', 'Connected', 'Succeeded', 'Running', 'Active'].includes(status) ? 'success'
     : ['Warning', 'Pending', 'Building', 'Deploying'].includes(status) ? 'warning'
-      : ['Failed', 'Offline', 'Stopped'].includes(status) ? 'danger' : 'info';
-  return <span className={`platform-badge platform-badge-${tone}`}>{status}</span>;
+      : ['Failed', 'Offline', 'Disconnected', 'Stopped'].includes(status) ? 'danger' : 'info';
+  return <span className={`platform-badge platform-badge-${tone}`} role="status">{status}</span>;
 }
 export const StatusBadge = PlatformStatus;
 
@@ -39,11 +39,14 @@ export function DashboardCard({ label, value, helper, icon: Icon, tone = 'blue',
 }
 
 export function ResourceProgressBar({ label, value, displayValue, color = 'blue', unit = '%' }) {
-  const safeValue = Math.max(0, Math.min(100, Number(value) || 0));
+  const numericValue = value == null || value === '' ? null : Number(value);
+  const available = Number.isFinite(numericValue);
+  const safeValue = available ? Math.max(0, Math.min(100, numericValue)) : 0;
+  const valueText = displayValue ?? (available ? `${Math.round(safeValue)}${unit}` : 'Unavailable');
   return (
     <div className="resource-progress">
-      <div className="resource-progress-heading"><span>{label}</span><strong>{displayValue ?? `${Math.round(safeValue)}${unit}`}</strong></div>
-      <div className="resource-progress-track" role="progressbar" aria-label={label} aria-valuenow={Math.round(safeValue)} aria-valuemin="0" aria-valuemax="100">
+      <div className="resource-progress-heading"><span>{label}</span><strong>{valueText}</strong></div>
+      <div className="resource-progress-track" role="progressbar" aria-label={label} aria-valuenow={available ? Math.round(safeValue) : undefined} aria-valuetext={valueText} aria-valuemin="0" aria-valuemax="100">
         <span className={`resource-progress-fill fill-${color}`} style={{ width: `${safeValue}%` }} />
       </div>
     </div>
@@ -61,7 +64,15 @@ export function SearchBar({ value, onChange, placeholder = 'Search...', label = 
 }
 
 export function LoadingSpinner({ label = 'Loading data' }) {
-  return <div className="platform-state" role="status"><LoaderCircle className="spin" size={22} /><span>{label}</span></div>;
+  return (
+    <div className="platform-loading-state" role="status" aria-label={label}>
+      <span className="platform-loading-label"><LoaderCircle className="spin" size={18} />{label}</span>
+      <div className="platform-loading-skeleton" aria-hidden="true">
+        <div className="platform-skeleton-cards">{Array.from({ length: 4 }, (_, index) => <span className="platform-skeleton-card" key={index} />)}</div>
+        <div className="platform-skeleton-panels"><span /><span /></div>
+      </div>
+    </div>
+  );
 }
 
 export function ErrorState({ message, onRetry }) {
@@ -89,12 +100,12 @@ export function Modal({ open, title, description, children, onClose, wide = fals
   );
 }
 
-export function ConfirmationDialog({ open, title, description, confirmLabel = 'Confirm', onConfirm, onCancel, destructive = false }) {
+export function ConfirmationDialog({ open, title, description, confirmLabel = 'Confirm', onConfirm, onCancel, destructive = false, confirmDisabled = false }) {
   return (
     <Modal open={open} title={title} description={description} onClose={onCancel}>
       <div className="confirm-actions">
         <button type="button" className="button button-secondary" onClick={onCancel}>Cancel</button>
-        <button type="button" className={`button ${destructive ? 'button-danger' : 'button-primary'}`} onClick={onConfirm}>{confirmLabel}</button>
+        <button type="button" className={`button ${destructive ? 'button-danger' : 'button-primary'}`} onClick={onConfirm} disabled={confirmDisabled}>{confirmLabel}</button>
       </div>
     </Modal>
   );

@@ -25,7 +25,7 @@ export function isSafeGitUrl(value) {
 export function validateDeploymentForm(form, archive, servers) {
   const errors = {};
   if (form.name.trim().length < 2) errors.name = 'Enter an application name.';
-  if (!form.serverId || servers.find((server) => server.id === form.serverId)?.status !== 'Online') errors.serverId = 'Select an online target server.';
+  if (!form.serverId || !servers.some((server) => server.id === form.serverId)) errors.serverId = 'Select a server in your workspace.';
   if (!Number.isInteger(Number(form.port)) || Number(form.port) < 1 || Number(form.port) > 65535) errors.port = 'Enter a port between 1 and 65535.';
   if (form.sourceType === 'git' && !isSafeGitUrl(form.gitUrl)) errors.gitUrl = 'Enter an HTTPS or SSH Git URL without embedded credentials.';
   if (form.sourceType === 'image' && !form.dockerImage.trim()) errors.dockerImage = 'Enter a Docker image name.';
