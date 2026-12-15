@@ -1,0 +1,1402 @@
+
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+
+import {
+    ShieldCheck,
+    Users,
+    Server,
+    Play,
+    Square,
+    Camera,
+    XCircle,
+    Cpu,
+    MemoryStick,
+    HardDrive,
+    Database,
+    Network,
+    Layers,
+    Activity,
+    RefreshCw,
+    Search,
+    Info,
+    Lock,
+    ClipboardList,
+    ArrowRight
+} from 'lucide-react';
+
+import { PageHeader } from '../components/Ui.jsx';
+
+export default function AdminDashboard() {
+
+    const navigate = useNavigate();
+
+    const [activeTab, setActiveTab] =
+        useState('Overview');
+
+    const [search, setSearch] =
+        useState('');
+
+    const [roleFilter, setRoleFilter] =
+        useState('all');
+
+    const [instanceFilter, setInstanceFilter] =
+        useState('all');
+
+    // Database and backend integration pending.
+    // Do not expose privileged records until
+    // administrator authorization is verified.
+
+    const apiConnected = false;
+    const adminVerified = false;
+
+    const users = [];
+    const instances = [];
+    const snapshots = [];
+    const activities = [];
+
+    const tabs = [
+        'Overview',
+        'Users',
+        'Instances',
+        'System Health',
+        'Access Control'
+    ];
+
+    const statistics = [
+        {
+            label: 'Registered users',
+            value: users.length,
+            icon: Users,
+            color: '#60a5fa'
+        },
+        {
+            label: 'Total instances',
+            value: instances.length,
+            icon: Server,
+            color: '#a78bfa'
+        },
+        {
+            label: 'Running instances',
+            value: instances.filter(
+                item => item.state === 'running'
+            ).length,
+            icon: Play,
+            color: '#22c55e'
+        },
+        {
+            label: 'Stopped instances',
+            value: instances.filter(
+                item => item.state === 'stopped'
+            ).length,
+            icon: Square,
+            color: '#f59e0b'
+        },
+        {
+            label: 'Total snapshots',
+            value: snapshots.length,
+            icon: Camera,
+            color: '#38bdf8'
+        },
+        {
+            label: 'Failed operations',
+            value: activities.filter(
+                item => item.status === 'failed'
+            ).length,
+            icon: XCircle,
+            color: '#ef4444'
+        }
+    ];
+
+    const hostResources = [
+        {
+            label: 'CPU utilization',
+            icon: Cpu,
+            color: '#60a5fa'
+        },
+        {
+            label: 'Memory utilization',
+            icon: MemoryStick,
+            color: '#a78bfa'
+        },
+        {
+            label: 'Storage utilization',
+            icon: HardDrive,
+            color: '#22c55e'
+        },
+        {
+            label: 'Virtual machine capacity',
+            icon: Server,
+            color: '#f59e0b'
+        }
+    ];
+
+    const services = [
+        {
+            name: 'Kali Linux compute host',
+            description: 'Physical infrastructure host',
+            icon: Server
+        },
+        {
+            name: 'KVM / QEMU',
+            description: 'Virtualization engine',
+            icon: Cpu
+        },
+        {
+            name: 'Libvirt',
+            description: 'Virtual machine management',
+            icon: Layers
+        },
+        {
+            name: 'FastAPI backend',
+            description: 'Cloud management API',
+            icon: Network
+        },
+        {
+            name: 'Supabase database',
+            description: 'Cloud resource persistence',
+            icon: Database
+        },
+        {
+            name: 'Authentication',
+            description: 'Identity and session verification',
+            icon: ShieldCheck
+        },
+        {
+            name: 'Activity logging',
+            description: 'Platform audit and operation history',
+            icon: ClipboardList
+        }
+    ];
+
+    const permissions = [
+        ['Create own instances', true, true],
+        ['Manage own instances', true, true],
+        ['View own activity logs', true, true],
+        ['Manage own SSH keys', true, true],
+        ['Manage own security groups', true, true],
+        ['View all registered users', false, true],
+        ['View all virtual machines', false, true],
+        ['View compute host capacity', false, true],
+        ['Manage authorized user roles', false, true],
+        ['View platform-wide audit logs', false, true],
+        ['View infrastructure health', false, true]
+    ];
+
+    const filteredUsers = users.filter(user => {
+
+        const query = search.trim().toLowerCase();
+
+        const matchesSearch = [
+            user.id,
+            user.name,
+            user.email
+        ]
+            .filter(Boolean)
+            .join(' ')
+            .toLowerCase()
+            .includes(query);
+
+        const matchesRole =
+            roleFilter === 'all' ||
+            user.role === roleFilter;
+
+        return matchesSearch && matchesRole;
+
+    });
+
+    const filteredInstances = instances.filter(instance => {
+
+        const query = search.trim().toLowerCase();
+
+        const matchesSearch = [
+            instance.id,
+            instance.name,
+            instance.owner_id,
+            instance.private_ip
+        ]
+            .filter(Boolean)
+            .join(' ')
+            .toLowerCase()
+            .includes(query);
+
+        const matchesState =
+            instanceFilter === 'all' ||
+            instance.state === instanceFilter;
+
+        return matchesSearch && matchesState;
+
+    });
+
+    function changeTab(tab) {
+
+        setActiveTab(tab);
+        setSearch('');
+        setRoleFilter('all');
+        setInstanceFilter('all');
+
+    }
+
+    function EmptyState({ icon: Icon, title, description }) {
+
+        return (
+
+            <div
+                style={{
+                    padding: '55px 20px',
+                    textAlign: 'center'
+                }}
+            >
+
+                <div className="flex justify-center mb-4">
+
+                    <Icon size={46} color="#64748b" />
+
+                </div>
+
+                <h3 className="text-lg font-semibold">
+                    {title}
+                </h3>
+
+                <p className="text-sm opacity-70 mt-2">
+                    {description}
+                </p>
+
+            </div>
+
+        );
+
+    }
+
+    function SystemHealth() {
+
+        return (
+
+            <div
+                className="platform-panel"
+                style={{ padding: 20 }}
+            >
+
+                <div className="flex justify-between items-center gap-3 mb-5">
+
+                    <div>
+
+                        <h2 className="text-lg font-semibold">
+                            System health
+                        </h2>
+
+                        <p className="text-sm opacity-70 mt-1">
+                            Infrastructure service availability
+                        </p>
+
+                    </div>
+
+                    <button
+                        className="platform-btn"
+                        disabled
+                        title="Health API integration pending"
+                    >
+
+                        <RefreshCw size={16} />
+
+                        Refresh
+
+                    </button>
+
+                </div>
+
+                {services.map(
+                    ({ name, description, icon: Icon }) => (
+
+                        <div
+                            key={name}
+                            className="flex flex-wrap justify-between items-center gap-3"
+                            style={{
+                                padding: '16px 0',
+                                borderBottom:
+                                    '1px solid rgba(148,163,184,0.12)'
+                            }}
+                        >
+
+                            <div className="flex items-center gap-3">
+
+                                <Icon size={22} color="#94a3b8" />
+
+                                <div>
+
+                                    <strong className="text-sm">
+                                        {name}
+                                    </strong>
+
+                                    <p className="text-xs opacity-70 mt-1">
+                                        {description}
+                                    </p>
+
+                                </div>
+
+                            </div>
+
+                            <span
+                                style={{
+                                    color: '#94a3b8',
+                                    fontSize: 12,
+                                    background:
+                                        'rgba(148,163,184,0.08)',
+                                    padding: '6px 10px',
+                                    borderRadius: 6
+                                }}
+                            >
+
+                                Not verified
+
+                            </span>
+
+                        </div>
+
+                    )
+                )}
+
+            </div>
+
+        );
+
+    }
+
+    return (
+
+        <section>
+
+            <PageHeader
+                eyebrow="Administration / Overview"
+                title="Admin Dashboard"
+                description="Monitor cloud infrastructure, registered users, resource capacity and platform operations."
+            />
+
+            {/* Administration preview notice */}
+
+            {!adminVerified && (
+
+                <div className="platform-callout platform-callout-blue">
+
+                    <ShieldCheck size={24} />
+
+                    <div>
+
+                        <strong>
+                            Administration preview
+                        </strong>
+
+                        <p className="text-sm mt-2">
+
+                            Administrator role verification
+                            and database integration are pending.
+
+                            Privileged information and
+                            administrative operations are
+                            currently unavailable.
+
+                        </p>
+
+                    </div>
+
+                </div>
+
+            )}
+
+            {/* Dashboard tabs */}
+
+            <div
+                className="platform-panel my-5"
+                style={{ padding: 10 }}
+            >
+
+                <div className="flex flex-wrap gap-2">
+
+                    {tabs.map(tab => (
+
+                        <button
+                            key={tab}
+                            type="button"
+                            onClick={() => changeTab(tab)}
+                            style={{
+                                padding: '11px 17px',
+                                borderRadius: 7,
+                                fontSize: 13,
+                                fontWeight: 600,
+                                cursor: 'pointer',
+                                color:
+                                    activeTab === tab
+                                        ? '#60a5fa'
+                                        : '#94a3b8',
+                                background:
+                                    activeTab === tab
+                                        ? 'rgba(59,130,246,0.15)'
+                                        : 'transparent',
+                                border:
+                                    activeTab === tab
+                                        ? '1px solid rgba(59,130,246,0.25)'
+                                        : '1px solid transparent'
+                            }}
+                        >
+
+                            {tab}
+
+                        </button>
+
+                    ))}
+
+                </div>
+
+            </div>
+
+            {/* OVERVIEW TAB */}
+
+            {activeTab === 'Overview' && (
+
+                <>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 mb-5">
+
+                        {statistics.map(
+                            ({ label, value, icon: Icon, color }) => (
+
+                                <div
+                                    key={label}
+                                    className="platform-panel"
+                                    style={{ padding: 20 }}
+                                >
+
+                                    <div className="flex justify-between items-center gap-3">
+
+                                        <span className="text-sm opacity-70">
+                                            {label}
+                                        </span>
+
+                                        <Icon size={24} color={color} />
+
+                                    </div>
+
+                                    <div
+                                        style={{
+                                            fontSize: 30,
+                                            fontWeight: 700,
+                                            marginTop: 15
+                                        }}
+                                    >
+
+                                        {apiConnected && adminVerified
+                                            ? value
+                                            : '—'}
+
+                                    </div>
+
+                                    <p className="text-xs opacity-60 mt-2">
+                                        Platform-wide statistics
+                                    </p>
+
+                                </div>
+
+                            )
+                        )}
+
+                    </div>
+
+                    <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+
+                        {/* Compute host capacity */}
+
+                        <div
+                            className="platform-panel"
+                            style={{ padding: 20 }}
+                        >
+
+                            <div className="flex items-center gap-3 mb-3">
+
+                                <Cpu size={24} color="#60a5fa" />
+
+                                <h2 className="text-lg font-semibold">
+                                    Compute host capacity
+                                </h2>
+
+                            </div>
+
+                            <p className="text-sm opacity-70 mb-6">
+
+                                Live infrastructure utilization
+                                and available provisioning capacity.
+
+                            </p>
+
+                            {hostResources.map(
+                                ({ label, icon: Icon, color }) => (
+
+                                    <div key={label} className="mb-6">
+
+                                        <div className="flex justify-between items-center gap-3 mb-3">
+
+                                            <div className="flex items-center gap-2">
+
+                                                <Icon size={18} color={color} />
+
+                                                <span className="text-sm">
+                                                    {label}
+                                                </span>
+
+                                            </div>
+
+                                            <span className="text-xs opacity-60">
+                                                Unavailable
+                                            </span>
+
+                                        </div>
+
+                                        <div
+                                            style={{
+                                                height: 8,
+                                                borderRadius: 10,
+                                                background:
+                                                    'rgba(148,163,184,0.15)'
+                                            }}
+                                        />
+
+                                    </div>
+
+                                )
+                            )}
+
+                            <div
+                                style={{
+                                    padding: 15,
+                                    borderRadius: 8,
+                                    background:
+                                        'rgba(59,130,246,0.08)'
+                                }}
+                            >
+
+                                <div className="flex items-center gap-2">
+
+                                    <Info size={18} color="#60a5fa" />
+
+                                    <strong className="text-sm">
+                                        Capacity protection
+                                    </strong>
+
+                                </div>
+
+                                <p className="text-sm opacity-70 mt-2">
+
+                                    The backend will enforce host
+                                    resource reservations and
+                                    provisioning limits before
+                                    creating new virtual machines.
+
+                                </p>
+
+                            </div>
+
+                        </div>
+
+                        <SystemHealth />
+
+                    </div>
+
+                    {/* Administration shortcuts */}
+
+                    <div
+                        className="platform-panel mt-5"
+                        style={{ padding: 20 }}
+                    >
+
+                        <h2 className="text-lg font-semibold mb-4">
+                            Administration modules
+                        </h2>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+
+                            {[
+                                {
+                                    label: 'User management',
+                                    description: 'View registered accounts',
+                                    icon: Users,
+                                    color: '#60a5fa',
+                                    action: () => changeTab('Users')
+                                },
+                                {
+                                    label: 'Instance management',
+                                    description: 'View platform resources',
+                                    icon: Server,
+                                    color: '#a78bfa',
+                                    action: () => changeTab('Instances')
+                                },
+                                {
+                                    label: 'Activity logs',
+                                    description: 'Review operation history',
+                                    icon: ClipboardList,
+                                    color: '#22c55e',
+                                    action: () => navigate('/activity-logs')
+                                },
+                                {
+                                    label: 'Access control',
+                                    description: 'Review planned permissions',
+                                    icon: Lock,
+                                    color: '#f59e0b',
+                                    action: () => changeTab('Access Control')
+                                }
+                            ].map(
+                                ({
+                                    label,
+                                    description,
+                                    icon: Icon,
+                                    color,
+                                    action
+                                }) => (
+
+                                    <button
+                                        key={label}
+                                        type="button"
+                                        onClick={action}
+                                        style={{
+                                            textAlign: 'left',
+                                            padding: 16,
+                                            borderRadius: 8,
+                                            cursor: 'pointer',
+                                            background:
+                                                'rgba(148,163,184,0.06)',
+                                            border:
+                                                '1px solid rgba(148,163,184,0.12)'
+                                        }}
+                                    >
+
+                                        <Icon size={25} color={color} />
+
+                                        <h3 className="font-semibold mt-3">
+                                            {label}
+                                        </h3>
+
+                                        <p className="text-xs opacity-70 mt-2">
+                                            {description}
+                                        </p>
+
+                                        <div className="flex items-center gap-2 mt-4 text-sm">
+
+                                            Open module
+
+                                            <ArrowRight size={15} />
+
+                                        </div>
+
+                                    </button>
+
+                                )
+                            )}
+
+                        </div>
+
+                    </div>
+
+                </>
+
+            )}
+
+            {/* USERS TAB */}
+
+            {activeTab === 'Users' && (
+
+                <div
+                    className="platform-panel"
+                    style={{ padding: 20 }}
+                >
+
+                    <div className="flex flex-wrap justify-between items-center gap-3 mb-5">
+
+                        <div>
+
+                            <h2 className="text-lg font-semibold">
+                                User management
+                            </h2>
+
+                            <p className="text-sm opacity-70 mt-1">
+                                Registered accounts and assigned roles
+                            </p>
+
+                        </div>
+
+                        <button
+                            className="platform-btn"
+                            disabled
+                            title="Administrator authorization pending"
+                        >
+
+                            <RefreshCw size={16} />
+
+                            Refresh users
+
+                        </button>
+
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-5">
+
+                        <div className="flex items-center gap-3">
+
+                            <Search size={19} color="#94a3b8" />
+
+                            <input
+                                className="platform-input"
+                                placeholder="Search user ID, name or email..."
+                                aria-label="Search users"
+                                value={search}
+                                onChange={event =>
+                                    setSearch(event.target.value)
+                                }
+                                style={{ width: '100%' }}
+                            />
+
+                        </div>
+
+                        <select
+                            className="platform-input"
+                            aria-label="Filter users by role"
+                            value={roleFilter}
+                            onChange={event =>
+                                setRoleFilter(event.target.value)
+                            }
+                        >
+
+                            <option value="all">
+                                All roles
+                            </option>
+
+                            <option value="user">
+                                Normal user
+                            </option>
+
+                            <option value="admin">
+                                Administrator
+                            </option>
+
+                        </select>
+
+                    </div>
+
+                    <div style={{ overflowX: 'auto' }}>
+
+                        <table
+                            style={{
+                                width: '100%',
+                                minWidth: 900,
+                                borderCollapse: 'collapse',
+                                fontSize: 13
+                            }}
+                        >
+
+                            <thead>
+
+                                <tr
+                                    style={{
+                                        background:
+                                            'rgba(148,163,184,0.08)'
+                                    }}
+                                >
+
+                                    {[
+                                        'User ID',
+                                        'Name',
+                                        'Email',
+                                        'Role',
+                                        'Status',
+                                        'Created',
+                                        'Actions'
+                                    ].map(heading => (
+
+                                        <th
+                                            key={heading}
+                                            style={{
+                                                padding: 14,
+                                                textAlign: 'left'
+                                            }}
+                                        >
+
+                                            {heading}
+
+                                        </th>
+
+                                    ))}
+
+                                </tr>
+
+                            </thead>
+
+                            <tbody>
+
+                                {adminVerified && filteredUsers.map(user => (
+
+                                    <tr key={user.id}>
+
+                                        <td style={{ padding: 14 }}>
+                                            {user.id}
+                                        </td>
+
+                                        <td>{user.name || '—'}</td>
+
+                                        <td>{user.email || '—'}</td>
+
+                                        <td>{user.role || '—'}</td>
+
+                                        <td>{user.status || '—'}</td>
+
+                                        <td>
+                                            {user.created_at
+                                                ? new Date(
+                                                    user.created_at
+                                                ).toLocaleString()
+                                                : '—'}
+                                        </td>
+
+                                        <td>
+
+                                            <button
+                                                className="platform-btn"
+                                                disabled
+                                            >
+                                                Manage role
+                                            </button>
+
+                                        </td>
+
+                                    </tr>
+
+                                ))}
+
+                            </tbody>
+
+                        </table>
+
+                    </div>
+
+                    {(!adminVerified ||
+                        filteredUsers.length === 0) && (
+
+                            <EmptyState
+                                icon={Users}
+                                title="User records unavailable"
+                                description="Connect our database and verify administrator permissions to access registered accounts."
+                            />
+
+                        )}
+
+                </div>
+
+            )}
+
+            {/* INSTANCES TAB */}
+
+            {activeTab === 'Instances' && (
+
+                <div
+                    className="platform-panel"
+                    style={{ padding: 20 }}
+                >
+
+                    <div className="flex flex-wrap justify-between items-center gap-3 mb-5">
+
+                        <div>
+
+                            <h2 className="text-lg font-semibold">
+                                Platform-wide instances
+                            </h2>
+
+                            <p className="text-sm opacity-70 mt-1">
+                                Monitor virtual machines across authorized accounts
+                            </p>
+
+                        </div>
+
+                        <button
+                            className="platform-btn"
+                            disabled
+                            title="Compute API integration pending"
+                        >
+
+                            <RefreshCw size={16} />
+
+                            Refresh instances
+
+                        </button>
+
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-5">
+
+                        <div className="flex items-center gap-3">
+
+                            <Search size={19} color="#94a3b8" />
+
+                            <input
+                                className="platform-input"
+                                placeholder="Search instance ID, name, owner or IP..."
+                                aria-label="Search instances"
+                                value={search}
+                                onChange={event =>
+                                    setSearch(event.target.value)
+                                }
+                                style={{ width: '100%' }}
+                            />
+
+                        </div>
+
+                        <select
+                            className="platform-input"
+                            aria-label="Filter instances by state"
+                            value={instanceFilter}
+                            onChange={event =>
+                                setInstanceFilter(event.target.value)
+                            }
+                        >
+
+                            <option value="all">
+                                All states
+                            </option>
+
+                            <option value="running">
+                                Running
+                            </option>
+
+                            <option value="stopped">
+                                Stopped
+                            </option>
+
+                            <option value="pending">
+                                Pending
+                            </option>
+
+                            <option value="failed">
+                                Failed
+                            </option>
+
+                        </select>
+
+                    </div>
+
+                    <div style={{ overflowX: 'auto' }}>
+
+                        <table
+                            style={{
+                                width: '100%',
+                                minWidth: 1000,
+                                borderCollapse: 'collapse',
+                                fontSize: 13
+                            }}
+                        >
+
+                            <thead>
+
+                                <tr
+                                    style={{
+                                        background:
+                                            'rgba(148,163,184,0.08)'
+                                    }}
+                                >
+
+                                    {[
+                                        'Instance ID',
+                                        'Instance name',
+                                        'Owner ID',
+                                        'State',
+                                        'Instance type',
+                                        'Private IP',
+                                        'Created',
+                                        'Actions'
+                                    ].map(heading => (
+
+                                        <th
+                                            key={heading}
+                                            style={{
+                                                padding: 14,
+                                                textAlign: 'left'
+                                            }}
+                                        >
+
+                                            {heading}
+
+                                        </th>
+
+                                    ))}
+
+                                </tr>
+
+                            </thead>
+
+                            <tbody>
+
+                                {adminVerified && filteredInstances.map(instance => (
+
+                                    <tr key={instance.id}>
+
+                                        <td style={{ padding: 14 }}>
+                                            {instance.id}
+                                        </td>
+
+                                        <td>{instance.name}</td>
+
+                                        <td>{instance.owner_id || '—'}</td>
+
+                                        <td>{instance.state || '—'}</td>
+
+                                        <td>{instance.instance_type || '—'}</td>
+
+                                        <td>{instance.private_ip || '—'}</td>
+
+                                        <td>
+                                            {instance.created_at
+                                                ? new Date(
+                                                    instance.created_at
+                                                ).toLocaleString()
+                                                : '—'}
+                                        </td>
+
+                                        <td>
+
+                                            <button
+                                                className="platform-btn"
+                                                onClick={() =>
+                                                    navigate(
+                                                        '/virtual-machines/instances/' +
+                                                        encodeURIComponent(instance.id)
+                                                    )
+                                                }
+                                            >
+
+                                                View details
+
+                                            </button>
+
+                                        </td>
+
+                                    </tr>
+
+                                ))}
+
+                            </tbody>
+
+                        </table>
+
+                    </div>
+
+                    {(!adminVerified ||
+                        filteredInstances.length === 0) && (
+
+                            <EmptyState
+                                icon={Server}
+                                title="Instance records unavailable"
+                                description="Platform-wide virtual machine records require database integration and verified administrator access."
+                            />
+
+                        )}
+
+                </div>
+
+            )}
+
+            {/* SYSTEM HEALTH TAB */}
+
+            {activeTab === 'System Health' && (
+
+                <>
+
+                    <SystemHealth />
+
+                    <div
+                        className="platform-panel mt-5"
+                        style={{ padding: 20 }}
+                    >
+
+                        <div className="flex items-center gap-3 mb-4">
+
+                            <Activity size={24} color="#22c55e" />
+
+                            <h2 className="text-lg font-semibold">
+                                Infrastructure architecture
+                            </h2>
+
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+
+                            {[
+                                {
+                                    title: 'Frontend',
+                                    description: 'React cloud management interface',
+                                    icon: Layers
+                                },
+                                {
+                                    title: 'Database',
+                                    description: 'Supabase PostgreSQL and authentication',
+                                    icon: Database
+                                },
+                                {
+                                    title: 'Management API',
+                                    description: 'FastAPI cloud orchestration',
+                                    icon: Network
+                                },
+                                {
+                                    title: 'Compute host',
+                                    description: 'Kali Linux with KVM, QEMU and Libvirt',
+                                    icon: Server
+                                }
+                            ].map(
+                                ({ title, description, icon: Icon }) => (
+
+                                    <div
+                                        key={title}
+                                        style={{
+                                            padding: 18,
+                                            borderRadius: 8,
+                                            background:
+                                                'rgba(148,163,184,0.06)'
+                                        }}
+                                    >
+
+                                        <Icon size={26} color="#60a5fa" />
+
+                                        <h3 className="font-semibold mt-3">
+                                            {title}
+                                        </h3>
+
+                                        <p className="text-sm opacity-70 mt-2">
+                                            {description}
+                                        </p>
+
+                                    </div>
+
+                                )
+                            )}
+
+                        </div>
+
+                    </div>
+
+                </>
+
+            )}
+
+            {/* ACCESS CONTROL TAB */}
+
+            {activeTab === 'Access Control' && (
+
+                <>
+
+                    <div
+                        className="platform-panel"
+                        style={{ padding: 20 }}
+                    >
+
+                        <div className="flex items-center gap-3 mb-4">
+
+                            <ShieldCheck size={25} color="#60a5fa" />
+
+                            <h2 className="text-lg font-semibold">
+                                Role-based access control
+                            </h2>
+
+                        </div>
+
+                        <p className="text-sm opacity-70 mb-5">
+
+                            Proposed permissions for normal
+                            users and authorized administrators.
+
+                            These policies are not yet enforced
+                            by the new database and backend.
+
+                        </p>
+
+                        <div style={{ overflowX: 'auto' }}>
+
+                            <table
+                                style={{
+                                    width: '100%',
+                                    minWidth: 550,
+                                    borderCollapse: 'collapse',
+                                    fontSize: 13
+                                }}
+                            >
+
+                                <thead>
+
+                                    <tr
+                                        style={{
+                                            background:
+                                                'rgba(148,163,184,0.08)'
+                                        }}
+                                    >
+
+                                        <th
+                                            style={{
+                                                padding: 14,
+                                                textAlign: 'left'
+                                            }}
+                                        >
+                                            Permission
+                                        </th>
+
+                                        <th style={{ padding: 14 }}>
+                                            Normal user
+                                        </th>
+
+                                        <th style={{ padding: 14 }}>
+                                            Administrator
+                                        </th>
+
+                                    </tr>
+
+                                </thead>
+
+                                <tbody>
+
+                                    {permissions.map(
+                                        ([permission, user, admin]) => (
+
+                                            <tr
+                                                key={permission}
+                                                style={{
+                                                    borderBottom:
+                                                        '1px solid rgba(148,163,184,0.12)'
+                                                }}
+                                            >
+
+                                                <td style={{ padding: 14 }}>
+                                                    {permission}
+                                                </td>
+
+                                                <td
+                                                    style={{
+                                                        textAlign: 'center',
+                                                        color: user
+                                                            ? '#22c55e'
+                                                            : '#f87171'
+                                                    }}
+                                                >
+
+                                                    {user ? 'Allowed' : 'Restricted'}
+
+                                                </td>
+
+                                                <td
+                                                    style={{
+                                                        textAlign: 'center',
+                                                        color: admin
+                                                            ? '#22c55e'
+                                                            : '#f87171'
+                                                    }}
+                                                >
+
+                                                    {admin ? 'Allowed' : 'Restricted'}
+
+                                                </td>
+
+                                            </tr>
+
+                                        )
+                                    )}
+
+                                </tbody>
+
+                            </table>
+
+                        </div>
+
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-5">
+
+                        {[
+                            {
+                                title: 'Identity verification',
+                                description:
+                                    'Verify authenticated user identity using trusted Supabase sessions.',
+                                icon: Users
+                            },
+                            {
+                                title: 'Database security',
+                                description:
+                                    'Enforce resource ownership and administrator permissions using Row Level Security.',
+                                icon: Database
+                            },
+                            {
+                                title: 'Backend authorization',
+                                description:
+                                    'Validate identity, role and resource access before executing privileged operations.',
+                                icon: Lock
+                            }
+                        ].map(
+                            ({ title, description, icon: Icon }) => (
+
+                                <div
+                                    key={title}
+                                    className="platform-panel"
+                                    style={{ padding: 20 }}
+                                >
+
+                                    <Icon size={25} color="#60a5fa" />
+
+                                    <h3 className="font-semibold mt-3">
+                                        {title}
+                                    </h3>
+
+                                    <p className="text-sm opacity-70 mt-2">
+                                        {description}
+                                    </p>
+
+                                    <p
+                                        className="text-xs mt-4"
+                                        style={{ color: '#f59e0b' }}
+                                    >
+                                        Integration pending
+                                    </p>
+
+                                </div>
+
+                            )
+                        )}
+
+                    </div>
+
+                </>
+
+            )}
+
+            {/* Security notice */}
+
+            <div className="platform-callout mt-5">
+
+                <Lock size={22} color="#f59e0b" />
+
+                <div>
+
+                    <strong>
+                        Administrative security
+                    </strong>
+
+                    <p className="text-sm mt-2">
+
+                        Administrative access must be verified
+                        by trusted backend and database policies.
+
+                        Frontend navigation alone must never
+                        grant privileged permissions.
+
+                        Users must not be able to assign
+                        administrator privileges to themselves.
+
+                    </p>
+
+                </div>
+
+            </div>
+
+        </section>
+
+    );
+
+}

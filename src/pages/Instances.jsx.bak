@@ -1,0 +1,485 @@
+
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+
+import {
+    Server,
+    Plus,
+    Search,
+    RefreshCw,
+    Play,
+    Square,
+    RotateCw,
+    Terminal,
+    Trash2,
+    Cpu,
+    HardDrive,
+    Activity
+} from 'lucide-react';
+
+import { PageHeader } from '../components/Ui.jsx';
+
+export default function Instances() {
+    const navigate = useNavigate();
+
+    const [search, setSearch] = useState('');
+    const [filter, setFilter] = useState('all');
+
+    // Real records will be loaded from the Kali API.
+    const instances = [];
+    const apiConnected = false;
+
+    const running = instances.filter(
+        vm => vm.state === 'running'
+    ).length;
+
+    const stopped = instances.filter(
+        vm => vm.state === 'stopped'
+    ).length;
+
+    const filtered = instances.filter(vm => {
+        const matchesSearch = [
+            vm.name,
+            vm.id,
+            vm.ip
+        ].some(value =>
+            String(value || '')
+                .toLowerCase()
+                .includes(search.toLowerCase())
+        );
+
+        const matchesFilter =
+            filter === 'all' || vm.state === filter;
+
+        return matchesSearch && matchesFilter;
+    });
+
+    const stats = [
+        {
+            label: 'Total instances',
+            value: instances.length,
+            icon: Server,
+            color: '#60a5fa'
+        },
+        {
+            label: 'Running',
+            value: running,
+            icon: Activity,
+            color: '#22c55e'
+        },
+        {
+            label: 'Stopped',
+            value: stopped,
+            icon: Square,
+            color: '#f59e0b'
+        },
+        {
+            label: 'Allocated vCPUs',
+            value: instances.reduce(
+                (total, vm) => total + (Number(vm.vcpus) || 0),
+                0
+            ),
+            icon: Cpu,
+            color: '#a78bfa'
+        }
+    ];
+
+    const actions = [
+        { label: 'Start', icon: Play },
+        { label: 'Stop', icon: Square },
+        { label: 'Restart', icon: RotateCw },
+        { label: 'Connect', icon: Terminal },
+        { label: 'Terminate', icon: Trash2 }
+    ];
+
+    return (
+        <section>
+
+            <PageHeader
+                eyebrow="Infrastructure / Virtual Machines"
+                title="Instances"
+                description="Create, monitor and manage your virtual machines."
+            />
+
+            {/* Backend connection status */}
+
+            {!apiConnected && (
+                <div
+                    className="platform-callout platform-callout-blue"
+                    role="status"
+                >
+                    Compute API is not connected yet.
+                    Instance records and live resource information
+                    will appear after backend integration.
+                </div>
+            )}
+
+            {/* Resource summary cards */}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 my-5">
+
+                {stats.map(({ label, value, icon: Icon, color }) => (
+
+                    <div
+                        key={label}
+                        className="platform-panel"
+                        style={{ padding: 20 }}
+                    >
+                        <div className="flex items-center justify-between">
+
+                            <span className="text-sm opacity-70">
+                                {label}
+                            </span>
+
+                            <Icon size={22} color={color} />
+
+                        </div>
+
+                        <div
+                            style={{
+                                fontSize: 30,
+                                fontWeight: 700,
+                                marginTop: 12
+                            }}
+                        >
+                            {apiConnected ? value : '—'}
+                        </div>
+
+                        <small className="opacity-60">
+                            {apiConnected
+                                ? 'Live compute data'
+                                : 'Awaiting compute API'}
+                        </small>
+
+                    </div>
+
+                ))}
+
+            </div>
+
+            {/* Instances management panel */}
+
+            <div
+                className="platform-panel"
+                style={{ padding: 20 }}
+            >
+
+                {/* Panel heading */}
+
+                <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+
+                    <div>
+                        <h2 className="text-xl font-semibold">
+                            Instances
+                        </h2>
+
+                        <p className="text-sm opacity-70 mt-1">
+                            Manage your cloud compute resources.
+                        </p>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+
+                        <button
+                            type="button"
+                            className="platform-btn"
+                            disabled={!apiConnected}
+                            title="Available after API integration"
+                        >
+                            <RefreshCw size={16} />
+                            Refresh
+                        </button>
+
+                        <button
+                            type="button"
+                            className="platform-btn platform-btn-primary"
+                            onClick={() =>
+                                navigate('/virtual-machines/launch')
+                            }
+                        >
+                            <Plus size={17} />
+                            Launch instance
+                        </button>
+
+                    </div>
+
+                </div>
+
+                {/* Search and filter */}
+
+                <div className="flex flex-wrap gap-3 mb-5">
+
+                    <div
+                        className="flex items-center gap-2"
+                        style={{
+                            flex: 1,
+                            minWidth: 220
+                        }}
+                    >
+
+                        <Search size={18} />
+
+                        <input
+                            className="platform-input"
+                            placeholder="Search by name, ID or IP address"
+                            aria-label="Search instances"
+                            value={search}
+                            onChange={e =>
+                                setSearch(e.target.value)
+                            }
+                            style={{ width: '100%' }}
+                        />
+
+                    </div>
+
+                    <select
+                        className="platform-select"
+                        aria-label="Filter instance state"
+                        value={filter}
+                        onChange={e =>
+                            setFilter(e.target.value)
+                        }
+                    >
+                        <option value="all">All states</option>
+                        <option value="running">Running</option>
+                        <option value="stopped">Stopped</option>
+                        <option value="pending">Pending</option>
+                        <option value="error">Error</option>
+                    </select>
+
+                </div>
+
+                {/* Instance action toolbar */}
+
+                <div className="flex flex-wrap gap-2 mb-5">
+
+                    {actions.map(({ label, icon: Icon }) => (
+
+                        <button
+                            key={label}
+                            type="button"
+                            className="platform-btn"
+                            disabled
+                            title="Instance actions require backend integration"
+                            style={{
+                                opacity: 0.5,
+                                cursor: 'not-allowed'
+                            }}
+                        >
+                            <Icon size={15} />
+                            {label}
+                        </button>
+
+                    ))}
+
+                </div>
+
+                {/* Instances table */}
+
+                <div style={{ overflowX: 'auto' }}>
+
+                    <table
+                        style={{
+                            width: '100%',
+                            borderCollapse: 'collapse',
+                            minWidth: 950,
+                            fontSize: 13
+                        }}
+                    >
+
+                        <thead>
+
+                            <tr
+                                style={{
+                                    background: 'rgba(128,128,128,0.08)',
+                                    textAlign: 'left'
+                                }}
+                            >
+
+                                {[
+                                    'Name',
+                                    'Instance ID',
+                                    'Instance state',
+                                    'Instance type',
+                                    'vCPU',
+                                    'RAM',
+                                    'Storage',
+                                    'Private IP',
+                                    'Created at'
+                                ].map(heading => (
+
+                                    <th
+                                        key={heading}
+                                        style={{
+                                            padding: 14,
+                                            fontWeight: 600,
+                                            whiteSpace: 'nowrap'
+                                        }}
+                                    >
+                                        {heading}
+                                    </th>
+
+                                ))}
+
+                            </tr>
+
+                        </thead>
+
+                        <tbody>
+
+                            {filtered.map(vm => (
+
+                                <tr key={vm.id}>
+
+                                    {[
+                                        vm.name,
+                                        vm.id,
+                                        vm.state,
+                                        vm.type,
+                                        vm.vcpus,
+                                        `${vm.ram_gib} GiB`,
+                                        `${vm.disk_gib} GiB`,
+                                        vm.ip || '—',
+                                        vm.created_at || '—'
+                                    ].map((value, index) => (
+
+                                        <td
+                                            key={index}
+                                            style={{
+                                                padding: 14,
+                                                borderBottom:
+                                                    '1px solid rgba(128,128,128,0.15)'
+                                            }}
+                                        >
+                                            {value}
+                                        </td>
+
+                                    ))}
+
+                                </tr>
+
+                            ))}
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+                {/* Empty state */}
+
+                {filtered.length === 0 && (
+
+                    <div
+                        style={{
+                            textAlign: 'center',
+                            padding: '65px 20px'
+                        }}
+                    >
+
+                        <div
+                            style={{
+                                display: 'flex',
+                                justifyContent: 'center',
+                                marginBottom: 18
+                            }}
+                        >
+                            <Server
+                                size={54}
+                                color="#64748b"
+                                strokeWidth={1.3}
+                            />
+                        </div>
+
+                        <h3 className="text-xl font-semibold">
+                            {!apiConnected
+                                ? 'Compute API not connected'
+                                : 'No instances found'}
+                        </h3>
+
+                        <p className="text-sm opacity-70 mt-2 mb-5">
+                            {!apiConnected
+                                ? 'Connect the MyCloud backend to load real virtual machines.'
+                                : 'Launch an instance or change your search filters.'}
+                        </p>
+
+                        <button
+                            type="button"
+                            className="platform-btn platform-btn-primary"
+                            onClick={() =>
+                                navigate('/virtual-machines/launch')
+                            }
+                        >
+                            <Plus size={16} />
+                            Launch instance
+                        </button>
+
+                    </div>
+
+                )}
+
+            </div>
+
+            {/* Infrastructure information */}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-5">
+
+                <div
+                    className="platform-panel"
+                    style={{ padding: 20 }}
+                >
+
+                    <div className="flex items-center gap-3 mb-3">
+                        <Server size={22} color="#60a5fa" />
+
+                        <h3 className="font-semibold">
+                            Compute infrastructure
+                        </h3>
+                    </div>
+
+                    <p className="text-sm opacity-70">
+                        Hypervisor: KVM / QEMU
+                    </p>
+
+                    <p className="text-sm opacity-70 mt-2">
+                        Virtualization management: Libvirt
+                    </p>
+
+                    <p className="text-sm opacity-70 mt-2">
+                        Host operating system: Kali Linux
+                    </p>
+
+                </div>
+
+                <div
+                    className="platform-panel"
+                    style={{ padding: 20 }}
+                >
+
+                    <div className="flex items-center gap-3 mb-3">
+                        <HardDrive size={22} color="#a78bfa" />
+
+                        <h3 className="font-semibold">
+                            Storage infrastructure
+                        </h3>
+                    </div>
+
+                    <p className="text-sm opacity-70">
+                        Virtual disk format: QCOW2
+                    </p>
+
+                    <p className="text-sm opacity-70 mt-2">
+                        Supported root volumes: 8, 12 and 16 GiB
+                    </p>
+
+                    <p className="text-sm opacity-70 mt-2">
+                        Live storage capacity: Awaiting API
+                    </p>
+
+                </div>
+
+            </div>
+
+        </section>
+    );
+}
